@@ -10,7 +10,7 @@ on:
 jobs:
   get_version:
     name: Get version info
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     defaults:
@@ -37,18 +37,18 @@ jobs:
       fail-fast: false
       matrix:
         image:
-          - debian:bookworm
+          - debian:trixie
           - debian:sid
           - fedora:latest
           - fedora:rawhide
           - rockylinux:9
         include:
-          - image: debian:bookworm
-            pkgs: python3.11-venv
-            py3: python3
-          - image: debian:sid
+          - image: debian:trixie
             pkgs: python3.13-venv
             py3: python3
+          - image: debian:sid
+            pkgs: python3.14-venv
+            py3: python3.14
           - image: fedora:latest
             pkgs: python3-devel python3-pip
             py3: python3
@@ -86,7 +86,7 @@ jobs:
     # Work-around for https://github.com/actions/runner-images/issues/6775
     - name: Change Owner of Container Working Directory
       if: matrix.image
-      run: chown root.root .
+      run: chown root:root .
 
     - name: Deps for python (debs)
       if: startsWith(matrix.image, 'deb')
@@ -98,13 +98,16 @@ jobs:
       if: (startsWith(matrix.image, 'roc') || startsWith(matrix.image, 'fed'))
       run: |
         dnf search --refresh epel
-        dnf install -y git wget sudo ${{matrix.pkgs}}
+        dnf install -y git wget sudo libcap ${{matrix.pkgs}} rpm-build
 
     - name: Setup python (rawhide only)
       if: matrix.image == 'fedora:rawhide'
       run: |
+        sudo ln -sf /usr/bin/python3.13 /usr/bin/python3
         sudo alternatives --install /usr/bin/python python /usr/bin/python3.13 2
         sudo alternatives --install /usr/bin/python python /usr/bin/python3.14 1
+        alternatives --help
+        python --version
 
     - name: Manually create pip cache dir
       run: mkdir -p ~/.cache/pip
@@ -115,7 +118,7 @@ jobs:
         cache-name: cache-pip
       with:
         path: ~/.cache
-        key: ${{ matrix.image }}-${{ env.cache-name }}-${{ hashFiles('**/pyproject.toml') }}
+        key: ${{ matrix.image }}-${{ env.cache-name }}-${{ hashFiles('pyproject.toml') }}
         restore-keys: |
           ${{ matrix.image }}-${{ env.cache-name }}-
 
